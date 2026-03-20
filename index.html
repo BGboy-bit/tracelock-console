@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sensitive File Admin</title>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">内容识别 DLP</div>
+        <div class="brand-subtitle">HTML 管理端初版</div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="dashboard">系统概览</button>
+        <button class="nav-item" data-view="rules">规则管理</button>
+        <button class="nav-item" data-view="logs">日志中心</button>
+        <button class="nav-item" data-view="clients">终端状态</button>
+        <button class="nav-item" data-view="settings">系统设置</button>
+      </nav>
+
+      <div class="sidebar-note">
+        支持纯前端本地 mock，也支持对接 Flask / FastAPI / Spring Boot 等真实接口。
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div>
+          <h1>敏感文件管理端</h1>
+          <p>简约大气的规则配置、日志查看与客户端联调界面</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="connectionBadge" class="badge neutral">AUTO</span>
+          <button id="refreshAllBtn" class="btn btn-primary">刷新数据</button>
+        </div>
+      </header>
+
+      <section id="view-dashboard" class="view active">
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-label">规则总数</span>
+            <strong id="dashboardRuleCount">0</strong>
+            <small>当前已生效的检测规则数量</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">日志总数</span>
+            <strong id="dashboardLogCount">0</strong>
+            <small>命中后的本地与上报日志数量</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">在线终端</span>
+            <strong id="dashboardClientCount">0</strong>
+            <small>已向管理端发送心跳的客户端数量</small>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">高危事件</span>
+            <strong id="dashboardHighCount">0</strong>
+            <small>当前级别为 High 的日志数量</small>
+          </article>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>最近日志</h2>
+              <p>优先展示最新命中的敏感内容检测结果</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>文件名</th>
+                  <th>规则</th>
+                  <th>级别</th>
+                  <th>命中内容</th>
+                  <th>上报</th>
+                </tr>
+              </thead>
+              <tbody id="dashboardLogTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-rules" class="view">
+        <div class="split-grid">
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2>规则列表</h2>
+                <p>支持新增、更新、删除与服务端拉取</p>
+              </div>
+              <div class="inline-actions">
+                <input id="ruleSearchInput" class="input" type="text" placeholder="搜索名称 / 分类 / 模式">
+                <button id="reloadRuleBtn" class="btn btn-ghost">重新加载</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>模式</th>
+                    <th>级别</th>
+                    <th>分类</th>
+                    <th>启用</th>
+                    <th>说明</th>
+                  </tr>
+                </thead>
+                <tbody id="ruleTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h2>规则编辑器</h2>
+                <p>用于演示管理端规则配置流程</p>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                <span>规则 ID</span>
+                <input id="ruleId" class="input" type="text" placeholder="可留空自动生成">
+              </label>
+              <label>
+                <span>规则名称</span>
+                <input id="ruleName" class="input" type="text" placeholder="例如：Chinese ID Card">
+              </label>
+              <label>
+                <span>规则分类</span>
+                <input id="ruleCategory" class="input" type="text" placeholder="例如：Personal Data">
+              </label>
+              <label>
+                <span>严重级别</span>
+                <select id="ruleSeverity" class="input">
+                  <option>High</option>
+                  <option>Medium</option>
+                  <option>Low</option>
+                </select>
+              </label>
+              <label class="form-span-2">
+                <span>正则模式</span>
+                <input id="rulePattern" class="input" type="text" placeholder="请输入正则表达式">
+              </label>
+              <label class="checkbox-line form-span-2">
+                <input id="ruleEnabled" type="checkbox" checked>
+                <span>启用该规则</span>
+              </label>
+              <label class="form-span-2">
+                <span>规则说明</span>
+                <textarea id="ruleDescription" class="input textarea" placeholder="输入规则说明与适用场景"></textarea>
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button id="saveRuleBtn" class="btn btn-primary">保存规则</button>
+              <button id="resetRuleBtn" class="btn btn-ghost">清空表单</button>
+              <button id="deleteRuleBtn" class="btn btn-danger">删除规则</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-logs" class="view">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>日志筛选</h2>
+              <p>可按关键词与级别进行快速查看</p>
+            </div>
+            <div class="inline-actions">
+              <input id="logSearchInput" class="input" type="text" placeholder="搜索文件名 / 规则名 / 命中内容">
+              <select id="logSeverityFilter" class="input">
+                <option value="ALL">全部级别</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <button id="exportLogsBtn" class="btn btn-primary">导出 CSV</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>文件名</th>
+                  <th>规则</th>
+                  <th>级别</th>
+                  <th>分类</th>
+                  <th>命中内容</th>
+                  <th>动作</th>
+                  <th>上报</th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>日志详情</h2>
+              <p>点击任意一条日志查看完整上下文</p>
+            </div>
+          </div>
+          <div id="logDetail" class="detail-panel empty">请选择一条日志查看详情</div>
+        </div>
+      </section>
+
+      <section id="view-clients" class="view">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>终端状态</h2>
+              <p>展示客户端心跳、规则数量、监控目录和最近在线时间</p>
+            </div>
+            <div class="inline-actions">
+              <button id="refreshClientBtn" class="btn btn-ghost">刷新终端</button>
+            </div>
+          </div>
+          <div id="clientList" class="client-grid"></div>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2>系统设置</h2>
+              <p>控制接口地址、mock 模式和演示用心跳</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <label class="form-span-2">
+              <span>API Base URL</span>
+              <input id="apiBaseInput" class="input" type="text" placeholder="http://127.0.0.1:5000">
+            </label>
+            <label class="checkbox-line form-span-2">
+              <input id="useMockToggle" type="checkbox">
+              <span>仅使用本地 mock 数据（不访问远程接口）</span>
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button id="saveSettingsBtn" class="btn btn-primary">保存设置</button>
+            <button id="testConnectionBtn" class="btn btn-ghost">测试连接</button>
+            <button id="seedHeartbeatBtn" class="btn btn-ghost">模拟终端心跳</button>
+          </div>
+
+          <div class="info-box">
+            <p><strong>当前说明：</strong>本初版网页端支持两种模式。若后端接口可用，则优先访问远程接口；若不可用，则自动回退到浏览器 localStorage 中的演示数据，方便论文演示和界面联调。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+  <script src="assets/app.js"></script>
+</body>
+</html>
